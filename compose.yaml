@@ -1,0 +1,108 @@
+name: dio-cloud-replacement
+
+services:
+  broker:
+    build:
+      context: ./broker
+    image: dio-cloud-replacement-broker:1.0.0
+    restart: unless-stopped
+    environment:
+      QHNP_ALLOWED_CIDRS: ${HOME_PUBLIC_IPV4:?Set the public IPv4 address of your Bbox}/32
+      QHNP_EXPECTED_MAC: ${QHNP_EXPECTED_MAC:?Set the HomeBox MAC from its QHNP CONNECT header}
+      QHNP_PORT: "2408"
+      HTTP_PORT: "8080"
+      HTTP_TIMEOUT_MS: "30000"
+      QHNP_MAX_CONNECTIONS: "1"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    expose:
+      - "8080"
+    ports:
+      - "${QHNP_BIND_IP:-0.0.0.0}:2408:2408/tcp"
+    networks:
+      - app
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=8m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 128m
+    cpus: 0.50
+    init: true
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  dns:
+    image: coredns/coredns:1.15.0
+    command: ["-conf", "/etc/coredns/Corefile"]
+    restart: unless-stopped
+    environment:
+      HOME_PUBLIC_IPV4: ${HOME_PUBLIC_IPV4:?Set the public IPv4 address of your Bbox}
+      BROKER_PUBLIC_IPV4: ${BROKER_PUBLIC_IPV4:?Set the OCI public IPv4 address}
+    ports:
+      - "${DNS_BIND_IP:-0.0.0.0}:53:1053/udp"
+      - "${DNS_BIND_IP:-0.0.0.0}:53:1053/tcp"
+    volumes:
+      - ./dns/Corefile:/etc/coredns/Corefile:ro
+    user: "10001:10001"
+    networks:
+      - dns_egress
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 32
+    mem_limit: 64m
+    cpus: 0.25
+    init: true
+
+  https:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?Set the HTTPS name used by the Lambda}
+    ports:
+      - "${HTTPS_BIND_IP:-0.0.0.0}:443:8443/tcp"
+    volumes:
+      - ./https/Caddyfile:/etc/caddy/Caddyfile:ro
+    secrets:
+      - tls_server_cert
+      - tls_server_key
+      - tls_client_ca
+    networks:
+      - app
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=8m
+      - /data:rw,noexec,nosuid,size=32m,mode=1777
+      - /config:rw,noexec,nosuid,size=8m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 128m
+    cpus: 0.50
+    init: true
+
+networks:
+  app:
+    internal: true
+  dns_egress:
+    driver: bridge
+
+secrets:
+  tls_server_cert:
+    file: ${TLS_CERT_FILE:?Set TLS_CERT_FILE in .env}
+  tls_server_key:
+    file: ${TLS_KEY_FILE:?Set TLS_KEY_FILE in .env}
+  tls_client_ca:
+    file: ${TLS_CLIENT_CA_FILE:?Set TLS_CLIENT_CA_FILE in .env}
