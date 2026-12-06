@@ -1,0 +1,16 @@
+.env
+.env.*
+secrets/
+*.key
+*.pem
+*.p12
+*.pfx
+*.crt
+*.cer
+*.log
+*.pcap
+*.pcapng
+firmware/
+*.bin
+node_modules/
+.git
