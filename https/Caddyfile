@@ -1,0 +1,21 @@
+{
+	admin off
+}
+
+{$API_DOMAIN}:8443 {
+	bind 0.0.0.0
+	tls /run/secrets/tls_server_cert /run/secrets/tls_server_key {
+		client_auth {
+			mode require_and_verify
+			trust_pool file {
+				pem_file /run/secrets/tls_client_ca
+			}
+		}
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
+	reverse_proxy broker:8080
+}
