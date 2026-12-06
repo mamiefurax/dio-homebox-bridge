@@ -1,0 +1,29 @@
+getdio.me:1053 {
+    errors
+    acl {
+        allow net {$HOME_PUBLIC_IPV4}/32
+        block net *
+    }
+    template IN A {
+        match "^(getdio[.]me|connect[.]getdio[.]me)[.]$"
+        answer "{{ .Name }} 60 IN A {$BROKER_PUBLIC_IPV4}"
+    }
+    template IN AAAA {
+        match "^(getdio[.]me|connect[.]getdio[.]me)[.]$"
+        rcode NOERROR
+    }
+    cache 30
+}
+
+.:1053 {
+    errors
+    acl {
+        allow net {$HOME_PUBLIC_IPV4}/32
+        block net *
+    }
+    forward . tls://1.1.1.1 tls://1.0.0.1 {
+        tls_servername cloudflare-dns.com
+        health_check 30s
+    }
+    cache 30
+}
