@@ -1,0 +1,38 @@
+# Local smoke-test profile: QHNP and the private API only.
+# It binds to Windows loopback and uses a synthetic MAC; do not deploy this file to OCI.
+name: dio-cloud-replacement-local
+
+services:
+  broker:
+    build:
+      context: ./broker
+    image: dio-cloud-replacement-broker:local
+    restart: unless-stopped
+    environment:
+      QHNP_ALLOWED_CIDRS: 0.0.0.0/0,::/0
+      QHNP_EXPECTED_MAC: 02:00:00:00:00:01
+      QHNP_PORT: "2408"
+      HTTP_PORT: "8080"
+      HTTP_TIMEOUT_MS: "10000"
+      QHNP_MAX_CONNECTIONS: "1"
+      LOG_LEVEL: info
+    ports:
+      - "127.0.0.1:2408:2408/tcp"
+      - "127.0.0.1:8080:8080/tcp"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=8m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 128m
+    cpus: 0.50
+    init: true
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
